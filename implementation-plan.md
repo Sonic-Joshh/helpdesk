@@ -17,11 +17,10 @@
 
 **Goal:** Working monorepo skeleton with database connection, Docker, and a running server + client.
 
-- Init monorepo with `client/` (Vite + React + React Router + Tailwind) and `server/` (Express + TypeScript)
+- Init monorepo with `client/` (Vite + React) and `server/` (Express + TypeScript)
 - Prisma schema with all models (see schema below)
-- Docker Compose: postgres + app containers
-- Express middlewares: JSON body parser, CORS, global error handler
-- Shared TypeScript types between client and server (`/shared` or inline in server and imported by client)
+- Setup React app with Typescript
+- Setup PostgreSQL database
 
 ---
 

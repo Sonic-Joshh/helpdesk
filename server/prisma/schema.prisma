@@ -1,0 +1,107 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String
+  password    String
+  role        Role      @default(AGENT)
+  createdAt   DateTime  @default(now())
+  sessions    Session[]
+  tickets     Ticket[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Ticket {
+  id           String       @id @default(cuid())
+  subject      String
+  fromEmail    String
+  fromName     String?
+  status       TicketStatus @default(OPEN)
+  category     Category
+  priority     Priority
+  threadId     String?
+  assignedToId String?
+  assignedTo   User?        @relation(fields: [assignedToId], references: [id])
+  messages     Message[]
+  attachments  Attachment[]
+  summary      String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Message {
+  id       String        @id @default(cuid())
+  ticketId String
+  ticket   Ticket        @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  from     String
+  body     String
+  source   MessageSource
+  sentAt   DateTime      @default(now())
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  filename  String
+  mimeType  String
+  sizeBytes Int
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model KnowledgeEntry {
+  id        String                      @id @default(cuid())
+  title     String
+  content   String
+  embedding Unsupported("vector(1536)")?
+  createdAt DateTime                    @default(now())
+  updatedAt DateTime                    @updatedAt
+}
+
+enum Role {
+  ADMIN
+  AGENT
+}
+
+enum TicketStatus {
+  OPEN
+  RESOLVED
+  CLOSED
+}
+
+enum Category {
+  GENERAL
+  TECHNICAL
+  REFUND
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum MessageSource {
+  CUSTOMER
+  AI
+  AGENT
+}
