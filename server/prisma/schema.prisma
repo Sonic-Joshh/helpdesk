@@ -9,23 +9,59 @@ datasource db {
 }
 
 model User {
-  id          String    @id @default(cuid())
-  email       String    @unique
-  name        String
-  password    String
-  role        Role      @default(AGENT)
-  createdAt   DateTime  @default(now())
-  sessions    Session[]
-  tickets     Ticket[]
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime
+  role          String?
+  sessions      Session[]
+  accounts      Account[]
+  tickets       Ticket[]
 }
 
 model Session {
-  id        String   @id @default(cuid())
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  token     String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@unique([identifier, value])
 }
 
 model Ticket {
@@ -40,7 +76,6 @@ model Ticket {
   assignedToId String?
   assignedTo   User?        @relation(fields: [assignedToId], references: [id])
   messages     Message[]
-  attachments  Attachment[]
   summary      String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -56,30 +91,6 @@ model Message {
   sentAt   DateTime      @default(now())
 }
 
-model Attachment {
-  id        String   @id @default(cuid())
-  ticketId  String
-  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  filename  String
-  mimeType  String
-  sizeBytes Int
-  data      Bytes
-  createdAt DateTime @default(now())
-}
-
-model KnowledgeEntry {
-  id        String                      @id @default(cuid())
-  title     String
-  content   String
-  embedding Unsupported("vector(1536)")?
-  createdAt DateTime                    @default(now())
-  updatedAt DateTime                    @updatedAt
-}
-
-enum Role {
-  ADMIN
-  AGENT
-}
 
 enum TicketStatus {
   OPEN

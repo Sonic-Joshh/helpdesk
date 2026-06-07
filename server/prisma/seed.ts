@@ -1,6 +1,6 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client'
-import bcrypt from 'bcryptjs'
+import { auth } from '../src/lib/auth'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
@@ -20,17 +20,16 @@ async function main() {
     return
   }
 
-  const hashed = await bcrypt.hash(password, 10)
-  const admin = await prisma.user.create({
-    data: {
-      email,
-      name: 'Admin',
-      password: hashed,
-      role: 'ADMIN',
-    },
+  const result = await auth.api.signUpEmail({
+    body: { email, password, name: 'Admin' },
   })
 
-  console.log(`Admin created: ${admin.email}`)
+  await prisma.user.update({
+    where: { id: result.user.id },
+    data: { role: 'ADMIN' },
+  })
+
+  console.log(`Admin created: ${result.user.email}`)
 }
 
 main()

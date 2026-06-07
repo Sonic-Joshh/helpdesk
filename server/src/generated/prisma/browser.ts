@@ -28,6 +28,16 @@ export type User = Prisma.UserModel
  */
 export type Session = Prisma.SessionModel
 /**
+ * Model Account
+ * 
+ */
+export type Account = Prisma.AccountModel
+/**
+ * Model Verification
+ * 
+ */
+export type Verification = Prisma.VerificationModel
+/**
  * Model Ticket
  * 
  */
@@ -37,13 +47,3 @@ export type Ticket = Prisma.TicketModel
  * 
  */
 export type Message = Prisma.MessageModel
-/**
- * Model Attachment
- * 
- */
-export type Attachment = Prisma.AttachmentModel
-/**
- * Model KnowledgeEntry
- * 
- */
-export type KnowledgeEntry = Prisma.KnowledgeEntryModel
