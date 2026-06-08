@@ -1,28 +1,50 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { useNavigate } from 'react-router'
 import { signIn, useSession } from '../lib/auth-client'
+
+const loginSchema = z.object({
+  email: z.email('Enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
+})
+
+type LoginValues = z.infer<typeof loginSchema>
+
+const fieldBase =
+  'w-full rounded-md border bg-paper-dim/60 px-4 py-3 text-ink placeholder:text-ink-faint/60 outline-none transition focus:bg-paper focus:ring-2 focus:border-vermilion'
+
+function fieldClass(hasError: boolean): string {
+  return `${fieldBase} ${
+    hasError ? 'border-vermilion focus:ring-vermilion/30' : 'border-paper-edge focus:ring-vermilion/25'
+  }`
+}
 
 export default function Login() {
   const navigate = useNavigate()
   const { data: session } = useSession()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  })
 
   // Already signed in → skip the login screen.
   useEffect(() => {
     if (session) navigate('/', { replace: true })
   }, [session, navigate])
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-    const { error } = await signIn.email({ email, password })
-    setLoading(false)
+  async function onSubmit(values: LoginValues) {
+    const { error } = await signIn.email(values)
     if (error) {
-      setError(error.message ?? 'Those credentials were not recognised.')
+      setError('root', {
+        message: error.message ?? 'Those credentials were not recognised.',
+      })
       return
     }
     navigate('/', { replace: true })
@@ -55,7 +77,7 @@ export default function Login() {
             </span>
           </div>
           <div className="flex items-center gap-2 font-mono text-[0.65rem] uppercase tracking-[0.28em] text-paper/55">
-            <span className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-vermilion" />
+            <span className="animate-pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-vermilion" />
             systems nominal
           </div>
         </header>
@@ -122,11 +144,8 @@ export default function Login() {
             Authenticate to reach the dispatch queue.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-9 space-y-5">
-            <div
-              className="animate-rise"
-              style={{ animationDelay: '0.24s' }}
-            >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-9 space-y-5">
+            <div className="animate-rise" style={{ animationDelay: '0.24s' }}>
               <label
                 htmlFor="email"
                 className="mb-2 block font-mono text-[0.7rem] uppercase tracking-[0.24em] text-ink-faint"
@@ -137,18 +156,19 @@ export default function Login() {
                 id="email"
                 type="email"
                 autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={!!errors.email}
                 placeholder="agent@helpdesk.io"
-                className="w-full rounded-md border border-paper-edge bg-paper-dim/60 px-4 py-3 text-ink placeholder:text-ink-faint/60 outline-none transition focus:border-vermilion focus:bg-paper focus:ring-2 focus:ring-vermilion/25"
+                className={fieldClass(!!errors.email)}
+                {...register('email')}
               />
+              {errors.email && (
+                <p className="mt-1.5 font-mono text-[0.65rem] uppercase tracking-[0.16em] text-vermilion-dim">
+                  {errors.email.message}
+                </p>
+              )}
             </div>
 
-            <div
-              className="animate-rise"
-              style={{ animationDelay: '0.3s' }}
-            >
+            <div className="animate-rise" style={{ animationDelay: '0.3s' }}>
               <label
                 htmlFor="password"
                 className="mb-2 block font-mono text-[0.7rem] uppercase tracking-[0.24em] text-ink-faint"
@@ -159,38 +179,42 @@ export default function Login() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={!!errors.password}
                 placeholder="••••••••••••"
-                className="w-full rounded-md border border-paper-edge bg-paper-dim/60 px-4 py-3 text-ink placeholder:text-ink-faint/60 outline-none transition focus:border-vermilion focus:bg-paper focus:ring-2 focus:ring-vermilion/25"
+                className={fieldClass(!!errors.password)}
+                {...register('password')}
               />
+              {errors.password && (
+                <p className="mt-1.5 font-mono text-[0.65rem] uppercase tracking-[0.16em] text-vermilion-dim">
+                  {errors.password.message}
+                </p>
+              )}
             </div>
 
-            {error && (
+            {errors.root && (
               <div
                 role="alert"
                 className="flex items-start gap-2 rounded-md border border-vermilion/30 bg-vermilion/8 px-4 py-3 text-sm text-vermilion-dim animate-fade"
               >
                 <span className="mt-0.5 font-mono text-xs">!</span>
-                <span>{error}</span>
+                <span>{errors.root.message}</span>
               </div>
             )}
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={isSubmitting}
               className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-md bg-ink px-4 py-3.5 font-medium text-paper transition hover:bg-vermilion disabled:cursor-not-allowed disabled:opacity-70 animate-rise"
               style={{ animationDelay: '0.36s' }}
             >
               <span
-                className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-paper/15 group-hover:[animation:sheen_0.9s_ease]"
+                className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-paper/15 group-hover:animate-sheen"
                 aria-hidden
               />
               <span className="relative z-10">
-                {loading ? 'Authenticating…' : 'Enter console'}
+                {isSubmitting ? 'Authenticating…' : 'Enter console'}
               </span>
-              {!loading && (
+              {!isSubmitting && (
                 <span className="relative z-10 transition-transform group-hover:translate-x-1">
                   →
                 </span>

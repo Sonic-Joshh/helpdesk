@@ -15,7 +15,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     return (
       <div className="grid min-h-screen place-items-center bg-paper">
         <div className="flex flex-col items-center gap-4">
-          <span className="pulse-dot inline-block h-2.5 w-2.5 rounded-full bg-vermilion" />
+          <span className="animate-pulse-dot inline-block h-2.5 w-2.5 rounded-full bg-vermilion" />
           <span className="font-mono text-xs uppercase tracking-[0.3em] text-ink-faint">
             Connecting…
           </span>

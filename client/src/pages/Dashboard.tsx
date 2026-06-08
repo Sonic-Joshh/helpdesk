@@ -46,7 +46,7 @@ export default function Dashboard() {
         style={{ animationDelay: '0.1s' }}
       >
         <div className="flex items-center gap-2 border-b border-paper-edge bg-paper-dim/40 px-5 py-3">
-          <span className="pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage" />
+          <span className="animate-pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-sage" />
           <h2 className="font-mono text-xs uppercase tracking-[0.22em] text-ink-soft">
             Authenticated session
           </h2>
