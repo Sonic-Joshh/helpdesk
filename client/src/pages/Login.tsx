@@ -1,9 +1,29 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router'
-import { signIn, useSession } from '../lib/auth-client'
+import {
+  Loader2,
+  LifeBuoy,
+  Eye,
+  EyeOff,
+  Sparkles,
+  Zap,
+  ShieldCheck,
+  AlertCircle,
+} from 'lucide-react'
+import { signIn, useSession } from '@/lib/auth-client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
 
 const loginSchema = z.object({
   email: z.email('Enter a valid email address'),
@@ -12,24 +32,17 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>
 
-const fieldBase =
-  'w-full rounded-md border bg-paper-dim/60 px-4 py-3 text-ink placeholder:text-ink-faint/60 outline-none transition focus:bg-paper focus:ring-2 focus:border-vermilion'
-
-function fieldClass(hasError: boolean): string {
-  return `${fieldBase} ${
-    hasError ? 'border-vermilion focus:ring-vermilion/30' : 'border-paper-edge focus:ring-vermilion/25'
-  }`
-}
+const highlights = [
+  { icon: Sparkles, text: 'Reads, sorts, and replies in seconds.' },
+  { icon: Zap, text: 'Resolves the routine. Escalates the rest.' },
+  { icon: ShieldCheck, text: 'Grounded in your knowledge base.' },
+]
 
 export default function Login() {
   const navigate = useNavigate()
   const { data: session } = useSession()
-  const {
-    register,
-    handleSubmit,
-    setError,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginValues>({
+  const [showPassword, setShowPassword] = useState(false)
+  const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   })
@@ -42,7 +55,7 @@ export default function Login() {
   async function onSubmit(values: LoginValues) {
     const { error } = await signIn.email(values)
     if (error) {
-      setError('root', {
+      form.setError('root', {
         message: error.message ?? 'Those credentials were not recognised.',
       })
       return
@@ -50,182 +63,189 @@ export default function Login() {
     navigate('/', { replace: true })
   }
 
+  const { isSubmitting } = form.formState
+  const rootError = form.formState.errors.root?.message
+
   return (
-    <div className="min-h-screen grid lg:grid-cols-[1.08fr_0.92fr] font-sans text-ink">
-      {/* ── Brand panel ─────────────────────────────────────────── */}
-      <aside className="relative hidden overflow-hidden bg-night text-paper lg:flex lg:flex-col lg:justify-between p-12 xl:p-16 grain">
-        <div className="absolute inset-0 gridlines" aria-hidden />
+    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      {/* ─────────────────────────  Left · marketing panel  ───────────────────────── */}
+      <aside className="relative hidden overflow-hidden bg-[#06122b] text-white lg:flex lg:flex-col">
+        {/* aurora colour blooms */}
         <div
-          className="absolute -left-40 top-1/3 h-[34rem] w-[34rem] rounded-full blur-[120px]"
-          style={{ background: 'radial-gradient(circle, rgba(214,69,43,0.38), transparent 70%)' }}
           aria-hidden
+          className="animate-aurora pointer-events-none absolute -left-32 -top-40 h-[40rem] w-[40rem] rounded-full bg-[radial-gradient(circle_at_center,oklch(0.62_0.21_257)_0%,transparent_65%)] opacity-80 blur-[2px]"
         />
         <div
-          className="absolute -right-32 -bottom-24 h-[26rem] w-[26rem] rounded-full blur-[120px]"
-          style={{ background: 'radial-gradient(circle, rgba(224,162,60,0.22), transparent 70%)' }}
           aria-hidden
+          className="animate-aurora-slow pointer-events-none absolute -bottom-48 -right-24 h-[38rem] w-[38rem] rounded-full bg-[radial-gradient(circle_at_center,oklch(0.55_0.2_280)_0%,transparent_60%)] opacity-70"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/3 top-1/2 h-[28rem] w-[28rem] -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_center,oklch(0.72_0.13_200)_0%,transparent_60%)] opacity-40 blur-sm"
+        />
+        {/* grain + vignette */}
+        <div
+          aria-hidden
+          className="grain-overlay pointer-events-none absolute inset-0 opacity-[0.06] mix-blend-overlay"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_0%,transparent_40%,rgba(0,0,0,0.45)_100%)]"
         />
 
-        {/* masthead */}
-        <header className="relative z-10 flex items-center justify-between animate-fade">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-sm bg-vermilion font-display text-xl font-semibold leading-none text-paper">
-              H
-            </span>
-            <span className="font-mono text-xs uppercase tracking-[0.34em] text-paper/70">
+        {/* content */}
+        <div className="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16">
+          <div className="flex items-center gap-3 duration-700 animate-in fade-in slide-in-from-top-2">
+            <div className="flex size-10 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-md">
+              <LifeBuoy className="size-5" />
+            </div>
+            <span className="text-[17px] font-semibold tracking-tight">
               Helpdesk
             </span>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[0.65rem] uppercase tracking-[0.28em] text-paper/55">
-            <span className="animate-pulse-dot inline-block h-1.5 w-1.5 rounded-full bg-vermilion" />
-            systems nominal
-          </div>
-        </header>
 
-        {/* statement */}
-        <div className="relative z-10 flex flex-1 items-center">
-          <div className="max-w-xl">
-            <p
-              className="mb-6 font-mono text-xs uppercase tracking-[0.3em] text-amber animate-rise"
-              style={{ animationDelay: '0.05s' }}
-            >
-              AI dispatch · ticket triage
-            </p>
-            <h1
-              className="font-display text-6xl leading-[0.95] tracking-tight xl:text-7xl animate-rise"
-              style={{ animationDelay: '0.12s' }}
-            >
-              Every message,
+          <div className="max-w-md">
+            <h1 className="font-heading text-balance text-5xl font-semibold leading-[1.05] tracking-tight duration-700 animate-in fade-in slide-in-from-bottom-3 xl:text-6xl">
+              Support,
               <br />
-              answered
-              <span className="text-vermilion">.</span>
+              beautifully
+              <br />
+              <span className="bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">
+                resolved.
+              </span>
             </h1>
-            <p
-              className="mt-7 max-w-md text-lg leading-relaxed text-paper/70 animate-rise"
-              style={{ animationDelay: '0.2s' }}
-            >
-              Inbound support, classified and resolved before it lands on a desk.
-              What can&apos;t be automated, we route to you — with the full
-              thread, summarised.
+            <p className="mt-6 max-w-sm text-balance text-[15px] leading-relaxed text-white/60 duration-700 animate-in fade-in slide-in-from-bottom-3 [animation-delay:120ms]">
+              Every conversation, intelligently handled. Sign in to your console.
             </p>
           </div>
+
+          <ul className="space-y-4">
+            {highlights.map(({ icon: Icon, text }, i) => (
+              <li
+                key={text}
+                className="flex items-start gap-3 text-sm text-white/70 duration-700 animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
+                style={{ animationDelay: `${260 + i * 90}ms` }}
+              >
+                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                  <Icon className="size-3.5" />
+                </span>
+                <span className="leading-relaxed">{text}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
 
-      {/* ── Form panel ──────────────────────────────────────────── */}
-      <main className="relative flex items-center justify-center bg-paper px-6 py-12 sm:px-10 grain">
-        <div className="relative z-10 w-full max-w-sm">
-          {/* compact mark for mobile */}
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-sm bg-vermilion font-display text-xl font-semibold leading-none text-paper">
-              H
-            </span>
-            <span className="font-mono text-xs uppercase tracking-[0.34em] text-ink-soft">
-              Helpdesk
-            </span>
+      {/* ─────────────────────────  Right · sign-in form  ───────────────────────── */}
+      <main className="relative flex items-center justify-center bg-background px-6 py-12 sm:px-12">
+        <div className="w-full max-w-sm duration-700 animate-in fade-in slide-in-from-bottom-4">
+          {/* compact brand — only when the marketing panel is hidden */}
+          <div className="mb-10 flex items-center gap-2.5 lg:hidden">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <LifeBuoy className="size-5" />
+            </div>
+            <span className="text-lg font-semibold tracking-tight">Helpdesk</span>
           </div>
 
-          <p
-            className="font-mono text-xs uppercase tracking-[0.3em] text-vermilion animate-rise"
-            style={{ animationDelay: '0.05s' }}
-          >
-            Agent console
-          </p>
-          <h2
-            className="mt-3 font-display text-5xl tracking-tight animate-rise"
-            style={{ animationDelay: '0.12s' }}
-          >
-            Sign in
-          </h2>
-          <p
-            className="mt-3 text-ink-soft animate-rise"
-            style={{ animationDelay: '0.18s' }}
-          >
-            Authenticate to reach the dispatch queue.
-          </p>
+          <div className="mb-8">
+            <h2 className="font-heading text-3xl font-semibold tracking-tight">
+              Sign in
+            </h2>
+            <p className="mt-2 text-[15px] text-muted-foreground">
+              Enter your details to continue to your console.
+            </p>
+          </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-9 space-y-5">
-            <div className="animate-rise" style={{ animationDelay: '0.24s' }}>
-              <label
-                htmlFor="email"
-                className="mb-2 block font-mono text-[0.7rem] uppercase tracking-[0.24em] text-ink-faint"
-              >
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                aria-invalid={!!errors.email}
-                placeholder="agent@helpdesk.io"
-                className={fieldClass(!!errors.email)}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="mt-1.5 font-mono text-[0.65rem] uppercase tracking-[0.16em] text-vermilion-dim">
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
-
-            <div className="animate-rise" style={{ animationDelay: '0.3s' }}>
-              <label
-                htmlFor="password"
-                className="mb-2 block font-mono text-[0.7rem] uppercase tracking-[0.24em] text-ink-faint"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={!!errors.password}
-                placeholder="••••••••••••"
-                className={fieldClass(!!errors.password)}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="mt-1.5 font-mono text-[0.65rem] uppercase tracking-[0.16em] text-vermilion-dim">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-
-            {errors.root && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-md border border-vermilion/30 bg-vermilion/8 px-4 py-3 text-sm text-vermilion-dim animate-fade"
-              >
-                <span className="mt-0.5 font-mono text-xs">!</span>
-                <span>{errors.root.message}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-md bg-ink px-4 py-3.5 font-medium text-paper transition hover:bg-vermilion disabled:cursor-not-allowed disabled:opacity-70 animate-rise"
-              style={{ animationDelay: '0.36s' }}
+          <Form {...form}>
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              noValidate
+              className="grid gap-5"
             >
-              <span
-                className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-paper/15 group-hover:animate-sheen"
-                aria-hidden
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel className="text-[13px] font-medium text-muted-foreground">
+                      Email
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="agent@helpdesk.io"
+                        aria-invalid={fieldState.invalid || !!rootError}
+                        className="h-12 rounded-xl border-border/70 bg-muted/40 px-4 text-[15px] shadow-sm transition-colors focus-visible:bg-background aria-invalid:border-red-400/70 aria-invalid:ring-2 aria-invalid:ring-red-500/15"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
-              <span className="relative z-10">
-                {isSubmitting ? 'Authenticating…' : 'Enter console'}
-              </span>
-              {!isSubmitting && (
-                <span className="relative z-10 transition-transform group-hover:translate-x-1">
-                  →
-                </span>
-              )}
-            </button>
-          </form>
 
-          <p
-            className="mt-8 border-t border-paper-edge pt-5 font-mono text-[0.7rem] uppercase tracking-[0.18em] text-ink-faint animate-fade"
-          >
-            Accounts are provisioned by an administrator.
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel className="text-[13px] font-medium text-muted-foreground">
+                      Password
+                    </FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          placeholder="••••••••••••"
+                          aria-invalid={fieldState.invalid || !!rootError}
+                          className="h-12 rounded-xl border-border/70 bg-muted/40 px-4 pr-11 text-[15px] shadow-sm transition-colors focus-visible:bg-background aria-invalid:border-red-400/70 aria-invalid:ring-2 aria-invalid:ring-red-500/15"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="size-4" />
+                          ) : (
+                            <Eye className="size-4" />
+                          )}
+                        </button>
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {rootError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 text-[13px] font-medium leading-snug text-red-600 duration-300 animate-in fade-in slide-in-from-top-1 dark:text-red-400"
+                >
+                  <AlertCircle className="mt-px size-4 shrink-0" />
+                  <span>{rootError}</span>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="mt-1 h-12 w-full rounded-xl text-[15px] font-medium shadow-sm shadow-primary/25 transition active:scale-[0.99]"
+              >
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
+              </Button>
+            </form>
+          </Form>
+
+          <p className="mt-8 text-center text-[13px] text-muted-foreground">
+            Accounts are created by your administrator.
           </p>
         </div>
       </main>

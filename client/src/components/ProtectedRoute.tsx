@@ -1,24 +1,32 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import { useSession } from '../lib/auth-client'
-import NavBar from './NavBar'
+import { Loader2 } from 'lucide-react'
+import { useSession } from '@/lib/auth-client'
+import NavBar from '@/components/NavBar'
 
 /**
  * Gate for authenticated routes. While the session is resolving we show a
- * branded loader; with no session we bounce to /login; otherwise we render
- * the page inside the app shell (persistent nav bar).
+ * spinner; with no session we bounce to /login; otherwise we render the page
+ * inside the app shell (persistent nav bar).
+ *
+ * Pass `requireAdmin` to restrict a route to ADMIN users — non-admins are
+ * redirected home rather than shown the page.
  */
-export default function ProtectedRoute({ children }: { children: ReactNode }) {
+export default function ProtectedRoute({
+  children,
+  requireAdmin = false,
+}: {
+  children: ReactNode
+  requireAdmin?: boolean
+}) {
   const { data: session, isPending } = useSession()
 
   if (isPending) {
     return (
-      <div className="grid min-h-screen place-items-center bg-paper">
-        <div className="flex flex-col items-center gap-4">
-          <span className="animate-pulse-dot inline-block h-2.5 w-2.5 rounded-full bg-vermilion" />
-          <span className="font-mono text-xs uppercase tracking-[0.3em] text-ink-faint">
-            Connecting…
-          </span>
+      <div className="grid min-h-screen place-items-center bg-background">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <span className="text-sm">Loading…</span>
         </div>
       </div>
     )
@@ -28,8 +36,12 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />
   }
 
+  if (requireAdmin && session.user.role !== 'ADMIN') {
+    return <Navigate to="/" replace />
+  }
+
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-background">
       <NavBar />
       <main>{children}</main>
     </div>
