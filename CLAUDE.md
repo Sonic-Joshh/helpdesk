@@ -1,8 +1,6 @@
 # Helpdesk — AI-powered Ticket Management System
 
-## Project Overview
-
-An AI-powered helpdesk that receives support emails, classifies them, and either auto-resolves them via a knowledge base or escalates to a human agent. Bun monorepo: React SPA frontend + Express API backend.
+AI helpdesk: receives support emails, classifies them, and either auto-resolves via a knowledge base or escalates to a human agent. Bun monorepo — React SPA (`client/`) + Express API (`server/`). Product spec & roadmap: `project-scope.md`.
 
 ## Tech Stack
 
@@ -10,138 +8,73 @@ An AI-powered helpdesk that receives support emails, classifies them, and either
 |-------|--------|
 | Runtime | Bun |
 | Backend | Express v5 + TypeScript |
-| Frontend | React 19 + React Router v7 (`react-router`) + Tailwind CSS v4 + shadcn/ui |
-| Build tool | Vite v7 |
-| Database | PostgreSQL (pgvector image) |
-| ORM | Prisma v6 |
+| Frontend | React 19 + React Router v7 (`react-router`) + Tailwind v4 + shadcn/ui |
+| Build | Vite v7 |
+| Database | PostgreSQL (pgvector) + Prisma v6 |
 | AI | Claude API (Anthropic) |
 | Email | SendGrid (inbound webhook + outbound) |
 | Auth | Better Auth (email/password, bearer tokens) |
-| Deployment | Railway + Docker |
+| Deploy | Railway + Docker |
 
-## Repository Structure
-
-```
-helpdesk/
-├── package.json              # Bun workspace root (dev/db/build scripts)
-├── docker-compose.yml        # PostgreSQL (pgvector/pgvector:pg16)
-├── client/                   # React SPA
-│   ├── src/
-│   │   ├── App.tsx           # Routes: /login, / (protected), /users (admin-only), * → /
-│   │   ├── main.tsx          # BrowserRouter + <Toaster/> + Inter font import
-│   │   ├── index.css         # Tailwind v4 + shadcn + Apple-Blue theme
-│   │   ├── lib/
-│   │   │   ├── auth-client.ts # Better Auth React client (bearer token)
-│   │   │   └── utils.ts      # cn() helper
-│   │   ├── components/
-│   │   │   ├── ui/           # shadcn components
-│   │   │   ├── NavBar.tsx     # brand→/, admin-only Users link
-│   │   │   └── ProtectedRoute.tsx # auth gate; `requireAdmin` prop for admin-only routes
-│   │   └── pages/            # Login.tsx, Dashboard.tsx, Users.tsx (admin-only)
-│   ├── components.json       # shadcn config (radix-nova preset)
-│   ├── vite.config.ts        # React + Tailwind plugins; @/ alias; /api proxy → :3000
-│   └── tsconfig*.json        # paths: @/* → ./src/*
-└── server/                   # Express API
-    ├── src/
-    │   ├── index.ts          # Express entry; mounts Better Auth handler
-    │   ├── lib/auth.ts       # Better Auth config
-    │   └── generated/prisma/ # Generated Prisma client (custom output)
-    ├── prisma/
-    │   ├── schema.prisma
-    │   └── seed.ts           # Seeds initial admin user
-    └── .env.example
-```
-
-## Development Setup
+## Commands
 
 ```bash
-docker compose up -d                 # 1. start the database
-cp server/.env.example server/.env   # 2. fill BETTER_AUTH_SECRET, ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD
-bun db:migrate && bun db:seed        # 3. migrate + seed admin
-bun dev:server                       # 4a. http://localhost:3000  (bun --watch)
-bun dev:client                       # 4b. http://localhost:5173  (Vite HMR)
-```
-
-## Key Commands
-
-```bash
-bun dev:server / bun dev:client      # dev
+docker compose up -d                 # start the database (one-time setup, then: bun db:migrate && bun db:seed)
+bun dev:server / bun dev:client      # dev — :3000 (bun --watch) / :5173 (Vite HMR)
 bun db:migrate                       # prisma migrate dev
-bun db:generate                      # regen Prisma client (after any schema change)
-bun db:seed                          # seed admin user
+bun db:generate                      # regen Prisma client — REQUIRED after any schema change
+bun db:seed                          # seed admin from ADMIN_SEED_* env
 bun db:studio                        # Prisma Studio
 bun build:server / bun build:client  # builds
 ```
 
-## Environment Variables
+Env lives in `server/.env` (copy from `server/.env.example`). Non-obvious: `CLIENT_URL` (comma-separated) drives both CORS and Better Auth `trustedOrigins` — the app throws if it's unset.
 
-`server/.env` (copy from `server/.env.example`):
+## Layout notes (non-obvious only)
 
-```
-DATABASE_URL=postgresql://helpdesk:helpdesk@localhost:5432/helpdesk
-PORT=3000
-CLIENT_URL=http://localhost:5173        # drives CORS + Better Auth trustedOrigins (comma-separated)
-BETTER_AUTH_SECRET=
-BETTER_AUTH_URL=http://localhost:3000
-ANTHROPIC_API_KEY=
-SENDGRID_API_KEY=
-SENDGRID_FROM_EMAIL=
-SENDGRID_WEBHOOK_SECRET=
-ADMIN_SEED_EMAIL=
-ADMIN_SEED_PASSWORD=
-```
+- **Prisma client output is custom**: `server/src/generated/prisma/` (not `node_modules`). Import from there. Run `bun db:generate` after schema changes.
+- Server entry `server/src/index.ts` mounts the Better Auth handler, then `apiRouter`. Auth config in `server/src/lib/auth.ts`; shared Prisma client in `server/src/lib/prisma.ts`.
+- Client routes in `App.tsx`: `/login`, `/` (protected), `/users` (admin-only), `* → /`. Pages in `client/src/pages/`, shadcn in `client/src/components/ui/`.
+- `@/` alias → `client/src` (set in both `tsconfig` paths and `vite.config.ts`).
 
 ## Auth (Better Auth)
 
-- Server (`server/src/lib/auth.ts`): `prismaAdapter`, `emailAndPassword` with `disableSignUp: true`, `bearer()` plugin, custom `role` additional field (defaults `AGENT`, not user-settable). `trustedOrigins` is built from `CLIENT_URL` — no hardcoded URLs (throws if unset).
-- Handler is mounted in `index.ts` as `app.all('/api/auth/*splat', toNodeHandler(auth))` **before** `express.json()`.
-- No cookies. Client (`auth-client.ts`) captures the `set-auth-token` response header into `localStorage` and sends it as `Authorization: Bearer <token>`. `inferAdditionalFields` mirrors `role` for typing.
-- Role gating is **client-side only** so far (`ProtectedRoute requireAdmin` + conditional NavBar links); admin-only API endpoints must re-check `role` server-side when built.
-- New users: sign-up is disabled, so seed the admin, or temporarily flip `disableSignUp: false` to create a user via `/api/auth/sign-up/email` (role always defaults to `AGENT`), then flip it back.
+- `auth.ts`: `prismaAdapter`, `emailAndPassword` with `disableSignUp: true`, `bearer()` plugin, custom `role` field (defaults `AGENT`, not user-settable).
+- Handler mounted as `app.all('/api/auth/*splat', toNodeHandler(auth))` **before** `express.json()`.
+- No cookies. Client (`auth-client.ts`) stores the `set-auth-token` response header in `localStorage`, sends it as `Authorization: Bearer <token>`.
+- **Role gating is server-side on `apiRouter`** (`server/src/routes/index.ts`): `requireAuth` by default, `requireAdmin` for admin-only routes. **Always register new domain endpoints on `apiRouter`** — never hang privileged routes directly off `app`. Client gating (`ProtectedRoute requireAdmin`, NavBar links) is cosmetic only.
+- Sign-up is disabled, so seed the admin. To add a user ad hoc: temporarily flip `disableSignUp: false`, POST `/api/auth/sign-up/email` (role always defaults `AGENT`), flip back.
 
 ## Frontend / UI
 
-- **shadcn/ui** — radix-nova preset, components in `client/src/components/ui/`. Uses the unified `radix-ui` package (`Slot.Root` convention). `form.tsx` was hand-written (CLI no-ops it under this preset).
-- **`@/` alias** → `./src` (set in both `tsconfig` paths and `vite.config.ts` resolve.alias).
-- **Theme** — Apple-Blue, primary `oklch(0.60 0.22 257)` (≈ #007AFF). All tokens + dark mode live in `index.css` (`@theme inline` + `:root`/`.dark`). No `tailwind.config.js` (Tailwind v4).
-- **Font** — Inter Variable, self-hosted via `@fontsource-variable/inter/opsz.css` (imported in `main.tsx`); falls back to the `-apple-system`/SF Pro stack.
-- **Forms** — React Hook Form + Zod (`zodResolver`, `z.email()`). Server errors set on `root`; field/root errors drive `aria-invalid`.
+- **shadcn/ui** — radix-nova preset; unified `radix-ui` package (`Slot.Root`). `form.tsx` is hand-written (CLI no-ops it under this preset).
+- **Theme** — Apple-Blue, primary `oklch(0.60 0.22 257)`. All tokens + dark mode in `index.css` (`@theme inline` + `:root`/`.dark`). Tailwind v4 = CSS-only config, no `tailwind.config.js`.
+- **Forms** — React Hook Form + Zod (`zodResolver`, `z.email()`). Server errors → `root`; errors drive `aria-invalid`.
 
 ## API Conventions
 
-- Routes prefixed `/api/`; auth routes under `/api/auth/*`.
-- Auth via `Authorization: Bearer <token>`.
-- Errors: `{ error: string }` with appropriate status.
-- Vite proxies `/api/*` → `:3000` (no CORS issues in dev).
+- Routes prefixed `/api/`; auth under `/api/auth/*`. Bearer-token auth. Errors: `{ error: string }` + status. Vite proxies `/api/*` → `:3000` in dev.
 
-## Database Schema (summary)
+## Database Schema (current)
 
 ```
-# Better Auth
-User          id, name, email, emailVerified, image, role (ADMIN|AGENT), createdAt, updatedAt
-Session       id, userId, token, expiresAt, ipAddress, userAgent
-Account       id, userId, providerId, accountId, password, ...tokens   # password hash lives here
-Verification  id, identifier, value, expiresAt
-
+# Better Auth: User, Session, Account (password hash here), Verification
+User    id, name, email, emailVerified, image, role (ADMIN|AGENT), timestamps
 # Domain
-Ticket        id, subject, fromEmail, fromName, status (OPEN|RESOLVED|CLOSED),
-              category (GENERAL|TECHNICAL|REFUND), priority (LOW|MEDIUM|HIGH),
-              threadId, assignedToId, summary
-Message       id, ticketId, from, body, source (CUSTOMER|AI|AGENT), sentAt
+Ticket  id, subject, fromEmail, fromName, status (OPEN|RESOLVED|CLOSED),
+        category (GENERAL|TECHNICAL|REFUND), priority (LOW|MEDIUM|HIGH),
+        threadId, assignedToId, summary
+Message id, ticketId, from, body, source (CUSTOMER|AI|AGENT), sentAt
 ```
 
-- Domain rule: priority derives from category — GENERAL→LOW · TECHNICAL→MEDIUM · REFUND→HIGH.
-- Knowledge base / embeddings (pgvector) are **not yet in the schema** — planned, not built.
+- Priority derives from category: GENERAL→LOW · TECHNICAL→MEDIUM · REFUND→HIGH.
+- Knowledge base / embeddings (pgvector) **not yet in schema** — planned.
 
-## Important Notes
+## Testing
 
-- **Prisma client output** is custom: `server/src/generated/prisma/` (not `node_modules`). Import from there. Run `bun db:generate` after any schema change.
-- **Tailwind v4** — config is CSS-only (`@import "tailwindcss"`, `@theme`); no JS config file.
-- **Bun PATH** — installed at `~/.bun/bin`. If `bun` is missing: `export PATH="$HOME/.bun/bin:$PATH"`.
-- **Prisma seed tsconfig** (`server/prisma/tsconfig.json`) is IDE-only; the seed runs directly under Bun.
+- **Unit/integration** — `bun:test` (e.g. `server/src/routes/index.test.ts`). `index.ts` only auto-listens under `import.meta.main`, so tests import `app` and bind an ephemeral port.
+- **E2E** — Playwright at repo root (`playwright.config.ts`); specs in `e2e/`. Isolated test DB: docker `postgres-test` on **:5433** (tmpfs, always clean) — never touches dev DB. Test env in `server/.env.test` (gitignored; copy from `.env.test.example`). `e2e/global-setup.ts` migrates + seeds the test DB before the API (:3000) and Vite (:5173) `webServer`s start. Run: `bun db:test:up` then `bun test:e2e` (also `:ui`, `:report`, `db:test:down`). `global-setup.ts` avoids `import.meta.url` (uses `process.cwd()`) — `import.meta` would force Playwright's loader to ESM and break config loading.
 
-## Documentation
+## Docs
 
-Always use **Context7 MCP** to fetch current docs before writing code against any library here — don't rely on training data.
-
-Library IDs: Bun `/oven-sh/bun` · Express `/expressjs/express` · Prisma `/prisma/web` · Vite `/vitejs/vite` · React / React Router / Tailwind CSS / Anthropic / SendGrid / Better Auth / shadcn → `resolve-library-id`.
+Use **Context7 MCP** for current library docs before writing code — don't rely on training data. IDs: Bun `/oven-sh/bun` · Express `/expressjs/express` · Prisma `/prisma/web` · Vite `/vitejs/vite` · React / React Router / Tailwind / Anthropic / SendGrid / Better Auth / shadcn → `resolve-library-id`.

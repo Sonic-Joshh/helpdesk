@@ -1,20 +1,11 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../src/generated/prisma/client.js'
-import { randomBytes, scrypt, randomUUID } from 'crypto'
+import { randomUUID } from 'crypto'
 import { Role } from '../src/types/roles.js'
+import { auth } from '../src/lib/auth.js'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
 const prisma = new PrismaClient({ adapter })
-
-function hashPassword(password: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const salt = randomBytes(16).toString('hex')
-    scrypt(password.normalize('NFKC'), salt, 64, { N: 16384, r: 16, p: 1, maxmem: 128 * 16384 * 16 * 2 }, (err, key) => {
-      if (err) reject(err)
-      else resolve(`${salt}:${key.toString('hex')}`)
-    })
-  })
-}
 
 async function main() {
   const email = process.env.ADMIN_SEED_EMAIL
@@ -31,8 +22,13 @@ async function main() {
     return
   }
 
+  // Hash with Better Auth's own password hasher (via its runtime context) so the
+  // stored credential verifies on sign-in. Hand-rolling scrypt parameters does
+  // not round-trip with Better Auth's verifier.
+  const ctx = await auth.$context
+  const hashed = await ctx.password.hash(password)
+
   const userId = randomUUID()
-  const hashed = await hashPassword(password)
   const now = new Date()
 
   await prisma.user.create({
@@ -50,7 +46,7 @@ async function main() {
   await prisma.account.create({
     data: {
       id: randomUUID(),
-      accountId: email,
+      accountId: userId,
       providerId: 'credential',
       userId,
       password: hashed,

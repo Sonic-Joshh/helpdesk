@@ -1,55 +1,56 @@
-# AI-powered Ticket Management System
-## Problem
-We have hundreds of thousands of emails everyday. Human agents dealing with repetitive questions is slow, time consuming and honestly boring for the agents
+# Project Scope & Roadmap — AI-powered Helpdesk
 
-## Solution
-We build an AI-powered ticketing app that classifies each email into a category. Decides whether it can solve it or not. If yes, it provides a solution or response in a human-friendly way. If no, the problem is handed over to the agent.
+> Product spec + phased roadmap. Architecture, schema, env, and commands live in `CLAUDE.md`.
 
-## Email Handling
-- Email infrastructure to be determined during development
-- AI replies are sent maintaining the same thread as the original email (conversation continuity)
-- Attachments up to a defined file size limit are fed into the AI for context (exact limit depends on chosen AI model's capabilities)
+## Problem & Solution
 
-## Ticket Structure
+Support teams handle huge volumes of repetitive emails — slow and tedious for human agents. This app classifies each inbound email, decides whether it can resolve it from a knowledge base, and either replies in a human-friendly way (maintaining the email thread) or escalates to an agent.
 
-### Statuses
-- **Open** — newly received, not yet resolved
-- **Resolved** — AI or agent has provided a response/solution
-- **Closed** — confirmed done, no further action needed
+## Domain Rules
 
-### Categories
-Tickets are classified into one of three categories. Priority is derived from the category.
+**Statuses:** `OPEN` (received, unresolved) · `RESOLVED` (AI or agent responded) · `CLOSED` (confirmed done).
+
+**Categories → Priority** (priority is always derived from category at creation):
 
 | Category | Description | Priority |
 |----------|-------------|----------|
-| General Question | General enquiries, information requests | Low |
-| Technical Question | Product/service technical issues | Medium |
-| Refund Request | Billing disputes, refund requests | High |
+| GENERAL | General enquiries / info requests | LOW |
+| TECHNICAL | Product/service technical issues | MEDIUM |
+| REFUND | Billing disputes, refund requests | HIGH |
 
-## User Roles
+**Roles:**
+- **Admin** — one seeded on setup; manages agent accounts; full access to all tickets, settings, dashboard.
+- **Agent** — created by an admin; views/manages/responds to assigned or escalated tickets.
 
-### Admin
-- Deployed with the system (one initial admin on setup)
-- Can create and manage agent accounts
-- Full access to all tickets, settings, and the dashboard
+**Email handling:** AI replies stay in the original email thread (`threadId` → `In-Reply-To`/`References`). Attachments up to a model-dependent size limit are fed to the AI for context.
 
-### Agent
-- Created by an admin
-- Can view, manage, and respond to tickets assigned or escalated to them
+## Roadmap
 
-## Features
-- Receive support emails and create tickets
-- Auto-gen human-friendly responses using a knowledge base
-- AI decides whether to auto-resolve or escalate to a human agent
-- Email thread continuity — replies maintain the original email thread
-- Attachment support (fed into AI, up to a model-dependent file size limit)
-- Ticket listing with filtering and sorting
-- Ticket detail view
-- Ticket statuses: open, resolved, closed
-- Ticket categories: general question, technical question, refund request
-- Priority derived from ticket category
-- AI-powered ticket classification
-- AI-powered summaries
-- AI-powered replies
-- User management (admin only — create and manage agents)
-- Dashboard to view and manage all tickets
+Phases 1–3 are **done** (foundation, Better Auth login/roles, user management). Remaining:
+
+### Phase 4 — Ticket CRUD
+- `GET /api/tickets` — list; query `status`, `category`, `priority`, `sort` (createdAt|priority)
+- `GET /api/tickets/:id` — detail with messages (+ attachments)
+- `PATCH /api/tickets/:id` — update status / assignedToId
+- `POST /api/tickets/:id/reply` — agent manual reply (creates Message; triggers outbound in Phase 6)
+- Frontend: `/tickets` (list + filter/sort), `/tickets/:id` (thread, metadata panel, reply box)
+
+### Phase 5 — AI Features (`server/src/services/ai.ts`)
+- `classifyEmail(body)` → Category · `summarize(body)` → string
+- `queryKnowledge(query)` → top-N KB entries via pgvector similarity
+- `shouldAutoResolve(body, kbResults)` → `{ resolve, reply }` · `suggestReply(ticketId)` → draft
+- Knowledge base API (admin only): `GET/POST/PATCH/DELETE /api/knowledge` — auto-embed content on create/update
+- Frontend: AI summary on ticket detail, "Suggest Reply" button, `/admin/knowledge` CRUD
+- Requires adding `KnowledgeEntry` (title, content, embedding vector) to the schema
+
+### Phase 6 — Email Integration (SendGrid)
+- Inbound webhook `POST /api/webhooks/sendgrid`: parse multipart → create Ticket(OPEN) + Message(CUSTOMER) + attachments → `classifyEmail` (set category + priority) → `summarize` → `queryKnowledge` → `shouldAutoResolve`? yes: send reply, status RESOLVED, Message(AI) / no: leave OPEN for agent queue
+- Outbound (Mail Send): agent + AI replies call SendGrid; `threadId` maintains thread continuity
+
+### Phase 7 — Dashboard
+- `GET /api/dashboard/stats` — counts by status, by category, auto-resolve rate
+- Frontend: `/dashboard` stat cards
+
+### Phase 8 — Polish & Deployment
+- Multi-stage Dockerfile (build → run); Vite build served as static files; `railway.toml`
+- End-to-end smoke test: inbound email → classify → auto-resolve or escalate → agent reply

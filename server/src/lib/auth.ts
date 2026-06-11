@@ -14,6 +14,20 @@ export const auth = betterAuth({
   // Comma-separated list of allowed origins, driven by CLIENT_URL.
   trustedOrigins: clientUrl.split(',').map((origin) => origin.trim()),
   emailAndPassword: { enabled: true, disableSignUp: true },
+  // Enabled explicitly so brute-force protection does not depend on NODE_ENV
+  // (Better Auth's built-in limiter is off in dev, on in prod by default).
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customRules: {
+      '/sign-in/email': { window: 60, max: 5 },
+    },
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // refresh once per day
+  },
   plugins: [bearer()],
   user: {
     additionalFields: {
