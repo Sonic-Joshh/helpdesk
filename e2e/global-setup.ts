@@ -45,17 +45,9 @@ function run(command: string, env: NodeJS.ProcessEnv) {
 async function globalSetup(_config: FullConfig) {
   const env = loadTestEnv()
 
-  for (let attempt = 1; ; attempt++) {
-    try {
-      run('bunx prisma migrate deploy', env)
-      break
-    } catch (err) {
-      if (attempt >= 10) throw err
-      console.log(`Test database not ready yet (attempt ${attempt}/10), retrying…`)
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-    }
-  }
-
+  // Create the test database if it doesn't exist, then bring it to a known state.
+  run('bun scripts/test-db.ts create', env)
+  run('bunx prisma migrate deploy', env)
   run('bunx prisma db seed', env)
 }
 

@@ -16,8 +16,10 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true, disableSignUp: true },
   // Enabled explicitly so brute-force protection does not depend on NODE_ENV
   // (Better Auth's built-in limiter is off in dev, on in prod by default).
+  // The e2e suite sets DISABLE_RATE_LIMIT=true (via server/.env.test) so its
+  // repeated sign-ins aren't throttled; dev and prod keep the limiter on.
   rateLimit: {
-    enabled: true,
+    enabled: process.env.DISABLE_RATE_LIMIT !== 'true',
     window: 60,
     max: 100,
     customRules: {

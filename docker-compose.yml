@@ -10,19 +10,5 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  # Isolated database for the Playwright e2e suite. Listens on 5433 so it never
-  # collides with — or pollutes — the dev database. Data lives in tmpfs (RAM),
-  # so every container start is a clean slate and teardown leaves nothing behind.
-  postgres-test:
-    image: pgvector/pgvector:pg16
-    environment:
-      POSTGRES_USER: helpdesk
-      POSTGRES_PASSWORD: helpdesk
-      POSTGRES_DB: helpdesk_test
-    ports:
-      - "5433:5432"
-    tmpfs:
-      - /var/lib/postgresql/data
-
 volumes:
   postgres_data:

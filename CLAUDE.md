@@ -73,7 +73,8 @@ Message id, ticketId, from, body, source (CUSTOMER|AI|AGENT), sentAt
 ## Testing
 
 - **Unit/integration** — `bun:test` (e.g. `server/src/routes/index.test.ts`). `index.ts` only auto-listens under `import.meta.main`, so tests import `app` and bind an ephemeral port.
-- **E2E** — Playwright at repo root (`playwright.config.ts`); specs in `e2e/`. Isolated test DB: docker `postgres-test` on **:5433** (tmpfs, always clean) — never touches dev DB. Test env in `server/.env.test` (gitignored; copy from `.env.test.example`). `e2e/global-setup.ts` migrates + seeds the test DB before the API (:3000) and Vite (:5173) `webServer`s start. Run: `bun db:test:up` then `bun test:e2e` (also `:ui`, `:report`, `db:test:down`). `global-setup.ts` avoids `import.meta.url` (uses `process.cwd()`) — `import.meta` would force Playwright's loader to ESM and break config loading.
+- **E2E** — Playwright at repo root (`playwright.config.ts`); specs in `e2e/`. Isolated test DB: a separate **`helpdesk_test`** database on the same Postgres server as dev (:5432) — never touches the dev `helpdesk` DB. Test env in `server/.env.test` (gitignored; copy from `.env.test.example`). `e2e/global-setup.ts` creates (`server/scripts/test-db.ts`), migrates, and seeds the test DB before the API (:3000) and Vite (:5173) `webServer`s start. Run: `bun db:test:up` (create) then `bun test:e2e` (also `:ui`, `:report`; `db:test:down` drops it).
+  - Prisma's `prisma.config.ts` does `import "dotenv/config"` (loads `server/.env`), so DB-targeted commands must set `DATABASE_URL` **in the environment** (dotenv won't override an already-set var) — `bun --env-file=.env.test x prisma …` does NOT work (the flag isn't passed to the `x` subcommand). `global-setup.ts` does this correctly via `execSync` env; it also avoids `import.meta.url` (uses `process.cwd()`), since `import.meta` forces Playwright's loader to ESM and breaks config loading.
 
 ## Docs
 
